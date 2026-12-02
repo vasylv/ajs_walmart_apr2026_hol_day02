@@ -26,8 +26,12 @@ def get_embedding(text):
     #   - model = TEXT_EMBEDDING_MODEL environment variable.
     #   input = the text parameter.
     # Store the result in a variable named "response".
-
-
+    
+    response = client.embeddings.create(
+        model=os.getenv("TEXT_EMBEDDING_MODEL"),
+        input=text
+    )
+ 
     return np.array(response.data[0].embedding, dtype="float32")
 
 def add_document(doc_id, text, metadata):
@@ -47,6 +51,13 @@ def add_document(doc_id, text, metadata):
     #   - text -> the text.
     #   - metadata -> the metadata
 
+    documents.append({
+        "id": doc_id,
+        "text": text,
+        "metadata": metadata
+    })
+
+
 
 def filter_metadata(doc, filters):
     """Apply metadata filter"""
@@ -60,6 +71,13 @@ def search(query, top_k=5, filters=None):
     # for the matching query embedding.
     # Limit to the top_k results.
     # Store the values in variables named "distances" and "indices".
+
+    distances, indices = index.search(
+        np.array([query_embedding]),
+        top_k
+    )
+    print(f"\n Distances: {distances}")
+    print(f"\n Indices: {indices}")
 
     results = []
     for i, idx in enumerate(indices[0]):

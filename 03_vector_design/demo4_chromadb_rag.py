@@ -8,13 +8,12 @@ import sys
 import os
 
 # Add the folder path (use absolute or relative path)
-folder_path = os.path.join(os.path.dirname(__file__), '../..')
+folder_path = os.path.join(os.path.dirname(__file__), '../')
 sys.path.insert(0, folder_path)
 
 import config
 
 # Start.
-import demo1_chromadb_index
 
 llm_client = OpenAI()
 
@@ -32,6 +31,10 @@ client = chromadb.PersistentClient(path="./chroma_db")
 # Use client.get_or_create_collection().
 # Set the property embedding_function to the embedding function variable defined above.
 # Store the result in a variable named "collection".
+collection = client.get_or_create_collection(
+    name="walmart_knowledge",
+    embedding_function=embedding_function
+)
 
 # ---- Add documents with metadata ----
 # TODO: Add 3-4 documents to the ChromaDB collection.
@@ -39,7 +42,33 @@ client = chromadb.PersistentClient(path="./chroma_db")
 #   - documents: the list of documents.
 #   - metadatas: A collection of key-value pairs defining the category and region for each document.
 #   - ids: A collection of unique IDs defining the category and region for each document.
+documents = [
+    "Walmart uses AI-driven demand forecasting to optimize inventory across its supply chain and reduce stockouts.",
+    "Walmart's automated distribution centers use robotics and machine learning to speed up order fulfillment.",
+    "Walmart+ members get free delivery, fuel discounts, and early access to deals.",
+    "Walmart's return policy allows most items to be returned within 90 days with a receipt.",
+]
 
+metadatas = [
+    {"category": "supply_chain", "region": "US"},
+    {"category": "supply_chain", "region": "global"},
+    {"category": "membership", "region": "US"},
+    {"category": "policy", "region": "US"},
+]
+
+ids = [
+    "supply_chain_us_1",
+    "supply_chain_global_1",
+    "membership_us_1",
+    "policy_us_1",
+]
+
+# upsert (instead of add) keeps re-runs idempotent with the PersistentClient.
+collection.upsert(
+    documents=documents,
+    metadatas=metadatas,
+    ids=ids
+)
 
 
 def retrieve_docs(query, filters=None):
@@ -71,14 +100,21 @@ def generate_strict_answer(query, docs):
     context = "\n".join(docs)
 
     prompt = f"""
-# TODO: Define a prompt for the LLM.
-# The prompt must:
-#   - ask the system to be a strict RAG system.
-#   - Define the following rules:
-#       - It must only answer using the context that is provided to it.
-#       - It must not use any prior knowledge.
-#       - If the answer is not present, it must give an appropriate response.
-#   - Pass the context and query to the prompt as placeholders.
+You are a strict RAG (Retrieval-Augmented Generation) system.
+
+Rules:
+- Answer ONLY using the information in the context below.
+- Do NOT use any prior knowledge or make assumptions beyond the context.
+- If the answer is not present in the context, respond exactly with:
+  "I don't have enough information in the provided context."
+
+Context:
+{context}
+
+Question:
+{query}
+
+Answer:
     """
 
     response = llm_client.chat.completions.create(

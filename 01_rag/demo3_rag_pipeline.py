@@ -22,9 +22,15 @@ client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 # TODO: Load the file "company_policy.txt" with utf-8 encoding.
 # Read the contents in to a variable named "document".
 
+print(f"\n Load document...")
+with open("company_policy.txt", "r", encoding="utf-8") as f:
+    document = f.read()
 
 # Chunking.
 # TODO: Split the document into chunks based on the new-line character in a variable named "chunks".
+
+print(f"\n Chunking...")
+chunks = document.split("\n")
 
 # Create embeddings.
 print(f"\n Create embeddings...")
@@ -37,6 +43,7 @@ for chunk in chunks:
         )
         # TODO: Append the chunk to the embeddings collection along with the embedding returned by the model.
         # Use data[0].embedding to extract the embedding from the result returned by the model.
+        embeddings.append((chunk, emb.data[0].embedding))
 
 
 # Similarity function.
@@ -51,6 +58,12 @@ query = "What is the meal allowance for employees?"
 # Embed query.
 # TODO: Embed the query into a variable named "query_embedding".
 # Use data[0].embedding to extract the embedding from the result returned by the model.
+
+print(f"\n Embed query...")
+query_embedding = client.embeddings.create(
+    model=os.getenv("TEXT_EMBEDDING_MODEL"),
+    input=query
+).data[0].embedding
 
 # Retrieve top relevant chunk.
 print(f"\n Retrieve top relevant chunk...")
@@ -78,7 +91,17 @@ Question:
 #   2. The user role, passing the augmented prompt define above.
 # Store the result in a variable named "response".
 
+print(f"\n Call LLM with grounded context...")
+response = client.chat.completions.create(
+    model=os.getenv("MODEL_NAME"),
+    messages=[
+        {"role": "system", "content": "You are a precise assistant."},
+        {"role": "user", "content": augmented_prompt}
+    ],
+    temperature=1.0
+)
 
+print(f"Query: {query}")
 print("\n--- RAG Response (Grounded) ---")
 print(response.choices[0].message.content)
 
